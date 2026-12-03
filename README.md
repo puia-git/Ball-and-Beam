@@ -15,6 +15,7 @@ and Visual Studio Code.
 - Servo motor
 - Distance sensor
 - Joystick
+- Three potentiometers for PID tuning
 
 ## Software
 
