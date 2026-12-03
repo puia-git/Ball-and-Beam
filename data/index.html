@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Codificarea textului: fără ea, diacriticele și simbolurile pot apărea greșit -->
+  <meta charset="UTF-8">
+  <!-- Pe telefon, pagina se adaptează la lățimea ecranului în loc să fie micșorată ca un site de desktop -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- &amp; este scrierea corectă a lui "&" în HTML -->
+  <title>Ball &amp; Beam Control Panel</title>
+  <!-- Leagă fișierul de stil. Browserul cere singur /style.css, de aceea serverul are o rută pentru el -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+
+    <!-- Antet: logo, titlu și două indicatoare de stare -->
+    <header>
+      <div class="brand">
+        <!-- Iconiță SVG (o minge pe o bară), desenată direct în HTML, fără fișier de imagine separat -->
+        <svg class="beam-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="7" r="3" fill="currentColor" opacity="0.8"/>
+          <path d="M4 15h16" stroke-linecap="round"/>
+          <path d="M12 15v4" stroke-linecap="round"/>
+          <path d="M9 19h6" stroke-linecap="round"/>
+        </svg>
+        <h1>Ball <span>&amp;</span> Beam</h1>
+      </div>
+
+      <div class="status-group">
+        <!-- Starea conexiunii cu placa. JavaScript adaugă clasa "online" pe #connBadge când conexiunea e activă
+             (punctul devine verde) și o scoate când se pierde (punct roșu). Textul se schimbă din #connState. -->
+        <div class="badge" id="connBadge">
+          <span class="dot"></span>
+          <span id="connState">Disconnected</span>
+        </div>
+        <!-- Modul de lucru al plăcii (AUTO sau MANUAL, din joystick). JavaScript schimbă textul din #modeState
+             și adaugă clasa "manual" pe #modeBadge când joystick-ul e apăsat. -->
+        <div class="badge" id="modeBadge">
+          <span id="modeState">Mode: --</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Pe ecrane late, controalele stau în stânga și monitorizarea în dreapta, ca să vezi răspunsul sistemului în timp ce reglezi -->
+    <div class="layout">
+
+      <!-- Panoul de control: setpoint și parametrii PID -->
+      <main class="card control-section">
+        <div class="section-title">
+          <h2>Control Parameters</h2>
+          <p class="section-subtitle">Adjust setpoint and gain constants</p>
+        </div>
+
+        <!-- Poziția dorită a mingii (setpoint), în cm. Slider-ul și câmpul numeric controlează aceeași valoare:
+             slider-ul pentru mișcări rapide, câmpul pentru valori exacte. min/max = capetele utile ale barei.
+             Pune în max lungimea reală pe care poate sta mingea. -->
+        <div class="control-group accent-group">
+          <div class="control-header">
+            <label for="setpointInput">Target Position (Setpoint)</label>
+            <div class="input-unit">
+              <input type="number" id="setpointInput" min="0" max="30" step="0.5" value="15">
+              <span>cm</span>
+            </div>
+          </div>
+          <input type="range" id="setpointSlider" min="0" max="30" step="0.5" value="15">
+        </div>
+
+        <!-- Câștigurile regulatorului PID. step = cât de fin se modifică valoarea; value = valoarea de pornire.
+             Fiecare e un cuplu slider + câmp numeric, legat din JavaScript (bindControlPair). -->
+        <div class="pid-grid">
+          <!-- Kp: câștig proporțional. Reacția la eroarea de acum: mingea e departe de țintă -> bara se înclină mai mult -->
+          <div class="control-group">
+            <div class="control-header">
+              <label for="kpInput">Kp <span>(Proportional)</span></label>
+              <input type="number" id="kpInput" min="0" max="10" step="0.05" value="2">
+            </div>
+            <input type="range" id="kpSlider" min="0" max="10" step="0.05" value="2">
+          </div>
+
+          <!-- Ki: câștig integral. Corectează eroarea mică, care rămâne mult timp; de obicei foarte mic.
+               Pornește cu 0 și îl adaugi ultimul. -->
+          <div class="control-group">
+            <div class="control-header">
+              <label for="kiInput">Ki <span>(Integral)</span></label>
+              <input type="number" id="kiInput" min="0" max="1" step="0.005" value="0">
+            </div>
+            <input type="range" id="kiSlider" min="0" max="1" step="0.005" value="0">
+          </div>
+
+          <!-- Kd: câștig derivativ. Reacționează la viteza mingii și amortizează oscilațiile -->
+          <div class="control-group">
+            <div class="control-header">
+              <label for="kdInput">Kd <span>(Derivative)</span></label>
+              <input type="number" id="kdInput" min="0" max="5" step="0.05" value="1">
+            </div>
+            <input type="range" id="kdSlider" min="0" max="5" step="0.05" value="1">
+          </div>
+        </div>
+
+        <!-- Trimite cele patru valori către placă. JavaScript citește valorile când se apasă butonul (id-ul e folosit pentru handler) -->
+        <div class="action-row">
+          <button id="btnApply" class="btn-primary">Apply Parameters</button>
+        </div>
+      </main>
+
+      <!-- Coloana de monitorizare: valori live și graficul -->
+      <div class="monitor">
+
+        <!-- Valorile curente trimise de placă. JavaScript scrie textul în span-urile cu id (de la "--" la un număr) -->
+        <section class="metrics">
+          <div class="metric">
+            <span class="metric-label">Position</span>
+            <span class="metric-value"><span id="posValue">--</span><small>cm</small></span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Error</span>
+            <span class="metric-value"><span id="errValue">--</span><small>cm</small></span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">Output</span>
+            <span class="metric-value"><span id="outValue">--</span></span>
+          </div>
+        </section>
+
+        <!-- Graficul poziției în timp. Desenarea se face din JavaScript pe elementul <canvas> -->
+        <section class="card chart-card">
+          <div class="chart-header">
+            <h2>Real-Time Response</h2>
+            <span class="tag">Telemetry</span>
+          </div>
+          <!-- Legenda culorilor din grafic -->
+          <div class="legend">
+            <span class="pos"><i></i>Position</span>
+            <span class="sp"><i></i>Setpoint</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartCanvas"></canvas>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Codul JavaScript, la sfârșitul body-ului ca elementele de mai sus să existe deja când rulează.
+       Browserul cere singur /script.js. -->
+  <script src="script.js"></script>
+</body>
+</html>
